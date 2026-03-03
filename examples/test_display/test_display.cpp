@@ -20,7 +20,7 @@
 // GxEPD2 includes
 #define ENABLE_GxEPD2_GFX 1
 #include <GxEPD2_3C.h>
-#include <GxEPD2_750c_Z08.h>
+#include <gdey3c/GxEPD2_750c_GDEY075Z08.h>
 
 // Fonts
 #include <Fonts/FreeSansBold24pt7b.h>
@@ -35,8 +35,8 @@ SPIClass epd_spi(HSPI);
 
 // Display: 7.5" tri-color (black/white/red), 800x480
 // Page buffer: HEIGHT/4 = 120 lines per page (saves RAM)
-GxEPD2_3C<GxEPD2_750c_Z08, GxEPD2_750c_Z08::HEIGHT / 4> display(
-    GxEPD2_750c_Z08(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+GxEPD2_3C<GxEPD2_750c_GDEY075Z08, GxEPD2_750c_GDEY075Z08::HEIGHT / 4> display(
+    GxEPD2_750c_GDEY075Z08(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
 
 void drawTestPattern();
 
@@ -81,8 +81,8 @@ void setup() {
     Serial.println();
     Serial.println("If you see the test pattern: hardware OK!");
     Serial.println("If display is blank: check SPI connections.");
-    Serial.println("If garbled: try GxEPD2_750c instead of");
-    Serial.println("  GxEPD2_750c_Z08 in the code.");
+    Serial.println("If garbled: check display driver class");
+    Serial.println("  in GxEPD2 library (gdey3c/ folder).");
 }
 
 void loop() {

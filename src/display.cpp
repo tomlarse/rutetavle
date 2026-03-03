@@ -5,7 +5,7 @@
 
 #define ENABLE_GxEPD2_GFX 1
 #include <GxEPD2_3C.h>
-#include <GxEPD2_750c_Z08.h>
+#include <gdey3c/GxEPD2_750c_GDEY075Z08.h>
 
 // Fonts
 #include <Fonts/FreeSansBold24pt7b.h>
@@ -21,8 +21,8 @@
 static SPIClass epd_spi(HSPI);
 
 // Display instance (paged rendering, HEIGHT/4 per page)
-static GxEPD2_3C<GxEPD2_750c_Z08, GxEPD2_750c_Z08::HEIGHT / 4> display(
-    GxEPD2_750c_Z08(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+static GxEPD2_3C<GxEPD2_750c_GDEY075Z08, GxEPD2_750c_GDEY075Z08::HEIGHT / 4> display(
+    GxEPD2_750c_GDEY075Z08(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
 
 // Layout constants
 static const int HEADER_HEIGHT = 60;

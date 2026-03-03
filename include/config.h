@@ -5,9 +5,8 @@
 // ============================================================
 
 // --- WiFi ---
-// TODO: Change these to your network credentials
-#define WIFI_SSID     "your-wifi-ssid"
-#define WIFI_PASSWORD "your-wifi-password"
+// Credentials are in secrets.h (git-ignored). Copy secrets.example.h to secrets.h.
+#include "secrets.h"
 
 // --- Entur API ---
 #define ENTUR_API_URL    "api.entur.io"
