@@ -45,7 +45,7 @@ int calculateSleepSeconds(const DepartureData& data) {
     }
 
     if (realtime) {
-        if (closest < 15) {
+        if (closest <= COUNTDOWN_THRESHOLD_MIN) {
             Serial.printf("[SLEEP] RT + close (%d min) -> %ds\n", closest, UPDATE_REALTIME_CLOSE);
             return UPDATE_REALTIME_CLOSE;
         } else if (closest < 60) {
