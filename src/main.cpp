@@ -16,8 +16,12 @@
 #include "display.h"
 #include "sleep.h"
 
-// Track boot count across deep sleep cycles (stored in RTC memory)
+// Persistent state across deep sleep cycles (stored in RTC memory)
 RTC_DATA_ATTR int bootCount = 0;
+RTC_DATA_ATTR char prevFirstA[6] = "";  // aimed time of first departure, col A
+RTC_DATA_ATTR char prevFirstB[6] = "";  // aimed time of first departure, col B
+RTC_DATA_ATTR bool prevBootWasError = false;  // force full refresh after error screen
+RTC_DATA_ATTR bool prevWasFullRefresh = true; // DTM2 has red data after full refresh
 
 bool connectWiFi() {
     WiFi.mode(WIFI_STA);
@@ -75,6 +79,7 @@ void setup() {
     if (!connectWiFi()) {
         Serial.println("[MAIN] WiFi failed!");
         displayShowMessage("WiFi feil", "Kunne ikke koble til. Prover igjen om 2 min.");
+        prevBootWasError = true;
         enterDeepSleep(120);
         return;
     }
@@ -85,6 +90,7 @@ void setup() {
     if (!syncTime()) {
         Serial.println("[MAIN] NTP sync failed!");
         displayShowMessage("Tidsfeil", "Kunne ikke synke klokke. Prover igjen om 2 min.");
+        prevBootWasError = true;
         enterDeepSleep(120);
         return;
     }
@@ -100,16 +106,45 @@ void setup() {
 
     if (!data.success) {
         displayShowMessage("API-feil", "Kunne ikke hente avganger. Prover igjen om 2 min.");
+        prevBootWasError = true;
         enterDeepSleep(120);
         return;
     }
 
-    // Render to display
-    Serial.println("[MAIN] Rendering...");
-    displayRender(data);
-
-    // Calculate sleep time and go to deep sleep
+    // Calculate sleep time first — needed to decide refresh mode
     int sleepSeconds = calculateSleepSeconds(data);
+
+    // Detect if departure list shifted (bus departed → red badge ghosts need clearing)
+    const char* firstA = data.sentrumDepartures.empty() ? "" : data.sentrumDepartures[0].aimedTime.c_str();
+    const char* firstB = data.nodelandDepartures.empty() ? "" : data.nodelandDepartures[0].aimedTime.c_str();
+    bool listChanged = (strcmp(firstA, prevFirstA) != 0) || (strcmp(firstB, prevFirstB) != 0);
+    strncpy(prevFirstA, firstA, sizeof(prevFirstA) - 1);
+    strncpy(prevFirstB, firstB, sizeof(prevFirstB) - 1);
+
+    // Render to display — two refresh modes:
+    //
+    // FULL TRI-COLOR (~22s): Red badges, drives all three pigment types via OTP
+    //   waveform. Clears red ghosts from old badge positions. Use on first boot,
+    //   before long sleep, after errors, and when list changes (badge positions shift).
+    //
+    // FAST BW DIFFERENTIAL (~2.8s): Custom LUT refresh, only drives changed pixels.
+    //   Badges drawn black; red pigment from the last tri-color persists underneath
+    //   (dark reddish-black appearance). DTM2 is already 0xFF after the tri-color
+    //   path (writeImage clears it), so the first BW diff draws all content from white.
+    //   Phase 2 then copies BW to DTM2 for proper differential on subsequent cycles.
+    bool longSleep = (sleepSeconds >= MIN_FULL_REFRESH_SEC);
+    bool fullRefresh = (bootCount <= 1) || longSleep || listChanged || prevBootWasError;
+    prevBootWasError = false;
+
+    if (fullRefresh) {
+        Serial.printf("[MAIN] Rendering (FULL TRI-COLOR, sleep: %ds%s)...\n",
+            sleepSeconds, listChanged ? ", list changed" : "");
+        displayRender(data, ACCENT_RED);
+    } else {
+        Serial.printf("[MAIN] Rendering (BW DIFF, sleep: %ds)...\n", sleepSeconds);
+        displayRenderBW(data);
+    }
+
     enterDeepSleep(sleepSeconds);
 }
 

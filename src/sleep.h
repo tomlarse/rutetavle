@@ -5,12 +5,8 @@
 // Calculate optimal sleep duration based on departure data.
 // Returns seconds to deep sleep before next update.
 //
-// Strategy:
-//   - Realtime + close (< 15 min): 30s (countdown mode)
-//   - Realtime + medium (15-60 min): 5 min
-//   - Realtime + far (> 60 min): sleep until 15 min before
-//   - No realtime + close (< 45 min): 5 min
-//   - No realtime + far (> 45 min): sleep until 15 min before
-//   - Delay detected: 2 min (track changes)
+// Strategy (two states):
+//   - Within COUNTDOWN_THRESHOLD_MIN of next departure: ACTIVE_UPDATE_SEC (30s)
+//   - Otherwise: sleep until COUNTDOWN_THRESHOLD_MIN before next departure
 //   - No departures at all: 30 min
 int calculateSleepSeconds(const DepartureData& data);

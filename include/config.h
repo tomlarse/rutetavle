@@ -31,16 +31,14 @@
 #define DISPLAY_WIDTH   800
 #define DISPLAY_HEIGHT  480
 
-// --- Update Intervals (seconds) ---
-// Smart sleep: update frequency based on time to next departure
-#define UPDATE_REALTIME_CLOSE    30    // < 15 min, realtime available
-#define UPDATE_REALTIME_MEDIUM   300   // 15-60 min, realtime available
-#define UPDATE_PLANNED_CLOSE     300   // < 45 min, no realtime
-#define UPDATE_DELAY_DETECTED    120   // delay detected (aimed != expected)
+// --- Sleep Strategy ---
+// Two states: active tracking (within threshold) or long sleep (until threshold)
+#define ACTIVE_UPDATE_SEC        30    // Update interval when within COUNTDOWN_THRESHOLD_MIN
 
 // --- Display Settings ---
 #define MAX_DEPARTURES_PER_COL   7     // Max rows per column
 #define COUNTDOWN_THRESHOLD_MIN  15    // Switch from clock to "X min" display
+#define MIN_FULL_REFRESH_SEC     180   // Long sleep threshold: full refresh before sleep >= this
 
 // --- NTP ---
 #define NTP_SERVER    "pool.ntp.org"

@@ -11,8 +11,6 @@
 // Adafruit GFX font for badge numbers (cleaner white-on-red than U8g2 bitmap fonts)
 #include <Fonts/FreeSansBold12pt7b.h>
 
-#include <time.h>
-
 // SPI instance for the Waveshare ESP32 Driver Board
 static SPIClass epd_spi(HSPI);
 
@@ -40,15 +38,8 @@ static const int MIN_W = 65;
 static const int BADGE_W = 45;
 static const int DEST_W = 195;
 
-static String getCurrentTimeStr() {
-    struct tm timeinfo;
-    if (!getLocalTime(&timeinfo)) return "??:??";
-    char buf[6];
-    sprintf(buf, "%02d:%02d", timeinfo.tm_hour, timeinfo.tm_min);
-    return String(buf);
-}
-
-static void drawColumn(int colX, int startY, const std::vector<Departure>& deps, const char* title) {
+// accentColor: GxEPD_RED for tri-color, GxEPD_BLACK for B/W differential
+static void drawColumn(int colX, int startY, const std::vector<Departure>& deps, const char* title, uint16_t accentColor) {
     int y = startY;
 
     // Column title
@@ -83,10 +74,9 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
         const Departure& dep = deps[i];
         int rowY = y + 33;  // text baseline within row
 
-        // Expected time
+        // Expected time (always black — red text washes out during BW cycles)
         u8g2.setFont(u8g2_font_helvB18_te);
-        bool isCritical = dep.minutesLeft <= 6;
-        u8g2.setForegroundColor(isCritical ? GxEPD_RED : GxEPD_BLACK);
+        u8g2.setForegroundColor(GxEPD_BLACK);
         u8g2.setCursor(colX + PAD, rowY);
         u8g2.print(dep.expectedTime);
 
@@ -105,12 +95,12 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
         // Minutes left — only show for <= COUNTDOWN_THRESHOLD_MIN (15 min)
         if (dep.minutesLeft <= 0) {
             u8g2.setFont(u8g2_font_helvB14_te);
-            u8g2.setForegroundColor(GxEPD_RED);
+            u8g2.setForegroundColor(GxEPD_BLACK);
             u8g2.setCursor(colX + PAD + TIME_W, rowY);
             u8g2.print("N\xc3\xa5");  // "Nå" in UTF-8
         } else if (dep.minutesLeft <= COUNTDOWN_THRESHOLD_MIN) {
             u8g2.setFont(u8g2_font_helvB14_te);
-            u8g2.setForegroundColor(isCritical ? GxEPD_RED : GxEPD_BLACK);
+            u8g2.setForegroundColor(GxEPD_BLACK);
             u8g2.setCursor(colX + PAD + TIME_W, rowY);
             char buf[8];
             snprintf(buf, sizeof(buf), "%d min", dep.minutesLeft);
@@ -118,12 +108,12 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
         }
         // > 15 min: OM column stays empty (time alone is sufficient)
 
-        // Line number badge (red rounded rect, white text)
-        // Uses Adafruit GFX font here — badge numbers are ASCII digits,
-        // and the outline font renders much cleaner white-on-red than U8g2 bitmaps
+        // Line number badge (colored rounded rect, white text)
+        // Uses Adafruit GFX font — badge numbers are ASCII digits,
+        // and the outline font renders much cleaner white-on-color than U8g2 bitmaps
         int badgeX = colX + PAD + TIME_W + MIN_W;
         int badgeY = y + 8;
-        display.fillRoundRect(badgeX, badgeY, 40, 36, 4, GxEPD_RED);
+        display.fillRoundRect(badgeX, badgeY, 40, 36, 4, accentColor);
         display.setFont(&FreeSansBold12pt7b);
         display.setTextColor(GxEPD_WHITE);
         int16_t bx1, by1;
@@ -168,6 +158,31 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
     }
 }
 
+// Shared content drawing — called by both full and BW render paths
+static void drawContent(const DepartureData& data, uint16_t accentColor) {
+    display.fillScreen(GxEPD_WHITE);
+
+    // === HEADER ===
+    u8g2.setFont(u8g2_font_helvB24_te);
+    u8g2.setForegroundColor(GxEPD_BLACK);
+    u8g2.setCursor(15, 42);
+    u8g2.print(data.stopName.length() > 0 ? data.stopName : "L\xc3\xb8vollvegen");
+
+    // Header separator (double line)
+    display.drawFastHLine(0, HEADER_HEIGHT, 800, GxEPD_BLACK);
+    display.drawFastHLine(0, HEADER_HEIGHT + 1, 800, GxEPD_BLACK);
+
+    // Column divider (double line)
+    display.drawFastVLine(DIVIDER_X, HEADER_HEIGHT, 480 - HEADER_HEIGHT, GxEPD_BLACK);
+    display.drawFastVLine(DIVIDER_X + 1, HEADER_HEIGHT, 480 - HEADER_HEIGHT, GxEPD_BLACK);
+
+    // === COLUMN A: Sentrum / Høllen ===
+    drawColumn(COL_A_X, HEADER_HEIGHT + 4, data.sentrumDepartures, "SENTRUM / H\xc3\x98LLEN", accentColor);
+
+    // === COLUMN B: Nodelandsheia / Hortemo ===
+    drawColumn(COL_B_X, HEADER_HEIGHT + 4, data.nodelandDepartures, "NODELANDSHEIA", accentColor);
+}
+
 void displayInit(bool initial) {
     epd_spi.begin(EPD_CLK, -1, EPD_DIN, EPD_CS);
     display.epd2.selectSPI(epd_spi, SPISettings(4000000, MSBFIRST, SPI_MODE0));
@@ -176,45 +191,36 @@ void displayInit(bool initial) {
     u8g2.begin(display);
     u8g2.setFontMode(1);                    // transparent: only draw foreground pixels
     u8g2.setBackgroundColor(GxEPD_WHITE);   // fallback if solid mode ever used
+
     Serial.printf("[DISPLAY] Init OK (%dx%d, initial=%d)\n", display.width(), display.height(), initial);
 }
 
-void displayRender(const DepartureData& data) {
+void displayRender(const DepartureData& data, uint16_t accentColor) {
     display.setFullWindow();
 
     display.firstPage();
     do {
-        display.fillScreen(GxEPD_WHITE);
-
-        // === HEADER ===
-        u8g2.setFont(u8g2_font_helvB24_te);
-        u8g2.setForegroundColor(GxEPD_BLACK);
-        u8g2.setCursor(15, 42);
-        u8g2.print(data.stopName.length() > 0 ? data.stopName : "L\xc3\xb8vollvegen");
-
-        // Current time (right-aligned)
-        String timeStr = getCurrentTimeStr();
-        int tw = u8g2.getUTF8Width(timeStr.c_str());
-        u8g2.setCursor(800 - tw - 15, 42);
-        u8g2.print(timeStr);
-
-        // Header separator (double line)
-        display.drawFastHLine(0, HEADER_HEIGHT, 800, GxEPD_BLACK);
-        display.drawFastHLine(0, HEADER_HEIGHT + 1, 800, GxEPD_BLACK);
-
-        // Column divider (double line)
-        display.drawFastVLine(DIVIDER_X, HEADER_HEIGHT, 480 - HEADER_HEIGHT, GxEPD_BLACK);
-        display.drawFastVLine(DIVIDER_X + 1, HEADER_HEIGHT, 480 - HEADER_HEIGHT, GxEPD_BLACK);
-
-        // === COLUMN A: Sentrum / Høllen ===
-        drawColumn(COL_A_X, HEADER_HEIGHT + 4, data.sentrumDepartures, "SENTRUM / H\xc3\x98LLEN");
-
-        // === COLUMN B: Nodelandsheia / Hortemo ===
-        drawColumn(COL_B_X, HEADER_HEIGHT + 4, data.nodelandDepartures, "NODELANDSHEIA");
-
+        drawContent(data, accentColor);
     } while (display.nextPage());
 
-    Serial.println("[DISPLAY] Render complete");
+    Serial.printf("[DISPLAY] Full refresh complete (accent=%s)\n",
+        accentColor == GxEPD_RED ? "RED" : "BLACK");
+}
+
+void displayRenderBW(const DepartureData& data) {
+    // BW differential refresh using GxEPD2's custom LUTs (refresh_bw).
+    // DTM2 must already contain clean BW data (from Phase 2 of a previous
+    // nextPageBW cycle) for proper differential comparison.
+    // Do NOT call this directly after a full tri-color refresh — use
+    // displayRender(data, GxEPD_BLACK) first to physically clear red pigment.
+
+    display.setPartialWindow(0, 0, 800, 480);
+    display.firstPage();
+    do {
+        drawContent(data, GxEPD_BLACK);
+    } while (display.nextPageBW());
+
+    Serial.println("[DISPLAY] BW differential refresh complete");
 }
 
 void displayShowMessage(const char* title, const char* message) {

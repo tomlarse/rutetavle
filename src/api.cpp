@@ -6,7 +6,7 @@
 #include <time.h>
 
 static const char* GRAPHQL_QUERY = R"({
-  "query": "{ stopPlace(id: \"NSR:StopPlace:23874\") { name estimatedCalls(timeRange: 21600, numberOfDepartures: 20) { realtime aimedDepartureTime expectedDepartureTime destinationDisplay { frontText } serviceJourney { line { publicCode } } quay { id name } } } }"
+  "query": "{ stopPlace(id: \"NSR:StopPlace:23874\") { name estimatedCalls(timeRange: 72000, numberOfDepartures: 30) { realtime aimedDepartureTime expectedDepartureTime destinationDisplay { frontText } serviceJourney { line { publicCode } } quay { id name } } } }"
 })";
 
 // Parse ISO 8601 timestamp to "HH:MM" string
