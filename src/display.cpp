@@ -8,6 +8,9 @@
 #include <gdey3c/GxEPD2_750c_GDEY075Z08.h>
 #include <U8g2_for_Adafruit_GFX.h>
 
+// Adafruit GFX font for badge numbers (cleaner white-on-red than U8g2 bitmap fonts)
+#include <Fonts/FreeSansBold12pt7b.h>
+
 #include <time.h>
 
 // SPI instance for the Waveshare ESP32 Driver Board
@@ -116,14 +119,18 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
         // > 15 min: OM column stays empty (time alone is sufficient)
 
         // Line number badge (red rounded rect, white text)
+        // Uses Adafruit GFX font here — badge numbers are ASCII digits,
+        // and the outline font renders much cleaner white-on-red than U8g2 bitmaps
         int badgeX = colX + PAD + TIME_W + MIN_W;
         int badgeY = y + 8;
         display.fillRoundRect(badgeX, badgeY, 40, 36, 4, GxEPD_RED);
-        u8g2.setFont(u8g2_font_helvB12_te);
-        u8g2.setForegroundColor(GxEPD_WHITE);
-        int tw = u8g2.getUTF8Width(dep.lineNumber.c_str());
-        u8g2.setCursor(badgeX + (40 - tw) / 2, badgeY + 25);
-        u8g2.print(dep.lineNumber);
+        display.setFont(&FreeSansBold12pt7b);
+        display.setTextColor(GxEPD_WHITE);
+        int16_t bx1, by1;
+        uint16_t btw, bth;
+        display.getTextBounds(dep.lineNumber, 0, 0, &bx1, &by1, &btw, &bth);
+        display.setCursor(badgeX + (40 - btw) / 2, badgeY + 26);
+        display.print(dep.lineNumber);
 
         // Destination (UTF-8 safe truncation)
         u8g2.setFont(u8g2_font_helvR14_te);
