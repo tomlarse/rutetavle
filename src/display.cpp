@@ -167,6 +167,8 @@ void displayInit(bool initial) {
     display.init(115200, initial, 2, false);
     display.setRotation(0);
     u8g2.begin(display);
+    u8g2.setFontMode(1);                    // transparent: only draw foreground pixels
+    u8g2.setBackgroundColor(GxEPD_WHITE);   // fallback if solid mode ever used
     Serial.printf("[DISPLAY] Init OK (%dx%d, initial=%d)\n", display.width(), display.height(), initial);
 }
 
