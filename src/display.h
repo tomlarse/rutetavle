@@ -3,7 +3,8 @@
 #include "api.h"
 
 // Initialize the e-ink display hardware
-void displayInit();
+// initial=true does a full clear (first boot), false skips it (deep sleep wakeup)
+void displayInit(bool initial = true);
 
 // Render the departure board with two columns
 void displayRender(const DepartureData& data);

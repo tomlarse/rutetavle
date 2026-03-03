@@ -66,8 +66,9 @@ void setup() {
 
     Serial.printf("\n[MAIN] Boot #%d (wake reason: %d)\n", bootCount, esp_sleep_get_wakeup_cause());
 
-    // Initialize display first (shows message even if WiFi fails)
-    displayInit();
+    // Initialize display — skip initial full clear on deep sleep wakeup
+    // (first boot does full clear to reset pigment state)
+    displayInit(bootCount <= 1);
 
     // Connect WiFi
     Serial.println("[MAIN] Connecting WiFi...");

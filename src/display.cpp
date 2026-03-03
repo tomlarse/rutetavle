@@ -6,14 +6,7 @@
 #define ENABLE_GxEPD2_GFX 1
 #include <GxEPD2_3C.h>
 #include <gdey3c/GxEPD2_750c_GDEY075Z08.h>
-
-// Fonts
-#include <Fonts/FreeSansBold24pt7b.h>
-#include <Fonts/FreeSansBold18pt7b.h>
-#include <Fonts/FreeSansBold12pt7b.h>
-#include <Fonts/FreeSansBold9pt7b.h>
-#include <Fonts/FreeSans9pt7b.h>
-#include <Fonts/FreeSans12pt7b.h>
+#include <U8g2_for_Adafruit_GFX.h>
 
 #include <time.h>
 
@@ -23,6 +16,9 @@ static SPIClass epd_spi(HSPI);
 // Display instance (paged rendering, HEIGHT/4 per page)
 static GxEPD2_3C<GxEPD2_750c_GDEY075Z08, GxEPD2_750c_GDEY075Z08::HEIGHT / 4> display(
     GxEPD2_750c_GDEY075Z08(EPD_CS, EPD_DC, EPD_RST, EPD_BUSY));
+
+// U8g2 font renderer (UTF-8 / Norwegian character support)
+static U8G2_FOR_ADAFRUIT_GFX u8g2;
 
 // Layout constants
 static const int HEADER_HEIGHT = 60;
@@ -37,9 +33,9 @@ static const int DIVIDER_X = 400;
 // Column layout: | pad | time | minutes | badge | destination |
 static const int PAD = 8;
 static const int TIME_W = 75;
-static const int MIN_W = 80;
+static const int MIN_W = 65;
 static const int BADGE_W = 45;
-static const int DEST_W = 180;
+static const int DEST_W = 195;
 
 static String getCurrentTimeStr() {
     struct tm timeinfo;
@@ -53,10 +49,10 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
     int y = startY;
 
     // Column title
-    display.setFont(&FreeSansBold12pt7b);
-    display.setTextColor(GxEPD_BLACK);
-    display.setCursor(colX + PAD, y + 20);
-    display.print(title);
+    u8g2.setFont(u8g2_font_helvB14_te);
+    u8g2.setForegroundColor(GxEPD_BLACK);
+    u8g2.setCursor(colX + PAD, y + 20);
+    u8g2.print(title);
     y += COL_TITLE_HEIGHT;
 
     // Separator under title
@@ -64,17 +60,17 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
     y += 3;
 
     // Table header
-    display.setFont(&FreeSansBold9pt7b);
-    display.setTextColor(GxEPD_BLACK);
+    u8g2.setFont(u8g2_font_helvB10_te);
+    u8g2.setForegroundColor(GxEPD_BLACK);
     int hdrY = y + 15;
-    display.setCursor(colX + PAD, hdrY);
-    display.print("TID");
-    display.setCursor(colX + PAD + TIME_W, hdrY);
-    display.print("OM");
-    display.setCursor(colX + PAD + TIME_W + MIN_W, hdrY);
-    display.print("NR");
-    display.setCursor(colX + PAD + TIME_W + MIN_W + BADGE_W, hdrY);
-    display.print("DESTINASJON");
+    u8g2.setCursor(colX + PAD, hdrY);
+    u8g2.print("TID");
+    u8g2.setCursor(colX + PAD + TIME_W, hdrY);
+    u8g2.print("OM");
+    u8g2.setCursor(colX + PAD + TIME_W + MIN_W, hdrY);
+    u8g2.print("NR");
+    u8g2.setCursor(colX + PAD + TIME_W + MIN_W + BADGE_W, hdrY);
+    u8g2.print("DESTINASJON");
     y += TABLE_HEADER_HEIGHT;
     display.drawFastHLine(colX, y, COL_WIDTH, GxEPD_BLACK);
     y += 2;
@@ -82,80 +78,75 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
     // Departure rows
     for (size_t i = 0; i < deps.size() && i < MAX_DEPARTURES_PER_COL; i++) {
         const Departure& dep = deps[i];
-        int rowY = y + 35;  // text baseline within row
+        int rowY = y + 33;  // text baseline within row
 
-        // Expected time (large)
-        display.setFont(&FreeSansBold18pt7b);
+        // Expected time
+        u8g2.setFont(u8g2_font_helvB18_te);
         bool isCritical = dep.minutesLeft <= 6;
-        display.setTextColor(isCritical ? GxEPD_RED : GxEPD_BLACK);
-        display.setCursor(colX + PAD, rowY);
-        display.print(dep.expectedTime);
+        u8g2.setForegroundColor(isCritical ? GxEPD_RED : GxEPD_BLACK);
+        u8g2.setCursor(colX + PAD, rowY);
+        u8g2.print(dep.expectedTime);
 
         // Aimed time with strikethrough if delayed
         if (dep.expectedTime != dep.aimedTime) {
-            display.setFont(&FreeSans9pt7b);
-            display.setTextColor(GxEPD_BLACK);
-            int delayY = rowY + 14;
-            display.setCursor(colX + PAD, delayY);
-            display.print(dep.aimedTime);
+            u8g2.setFont(u8g2_font_helvR08_te);
+            u8g2.setForegroundColor(GxEPD_BLACK);
+            int delayY = rowY + 12;
+            u8g2.setCursor(colX + PAD, delayY);
+            u8g2.print(dep.aimedTime);
             // Strikethrough line
-            int16_t x1, y1;
-            uint16_t w, h;
-            display.getTextBounds(dep.aimedTime, colX + PAD, delayY, &x1, &y1, &w, &h);
-            display.drawFastHLine(x1, delayY - 4, w, GxEPD_BLACK);
+            int tw = u8g2.getUTF8Width(dep.aimedTime.c_str());
+            display.drawFastHLine(colX + PAD, delayY - 3, tw, GxEPD_BLACK);
         }
 
-        // Minutes left
-        display.setFont(&FreeSansBold18pt7b);
-        display.setCursor(colX + PAD + TIME_W, rowY);
+        // Minutes left — only show for <= COUNTDOWN_THRESHOLD_MIN (15 min)
         if (dep.minutesLeft <= 0) {
-            display.setTextColor(GxEPD_RED);
-            display.print("Na");  // "Nå" - using ASCII for font compat
+            u8g2.setFont(u8g2_font_helvB14_te);
+            u8g2.setForegroundColor(GxEPD_RED);
+            u8g2.setCursor(colX + PAD + TIME_W, rowY);
+            u8g2.print("N\xc3\xa5");  // "Nå" in UTF-8
         } else if (dep.minutesLeft <= COUNTDOWN_THRESHOLD_MIN) {
-            display.setTextColor(isCritical ? GxEPD_RED : GxEPD_BLACK);
-            display.printf("%d m", dep.minutesLeft);
-        } else {
-            display.setTextColor(GxEPD_BLACK);
-            // Show as hours+minutes if > 60
-            if (dep.minutesLeft >= 60) {
-                display.setFont(&FreeSans12pt7b);
-                display.printf("%dh%dm", dep.minutesLeft / 60, dep.minutesLeft % 60);
-            }
-            // Don't show "om" column for > 15 min (time is enough)
+            u8g2.setFont(u8g2_font_helvB14_te);
+            u8g2.setForegroundColor(isCritical ? GxEPD_RED : GxEPD_BLACK);
+            u8g2.setCursor(colX + PAD + TIME_W, rowY);
+            char buf[8];
+            snprintf(buf, sizeof(buf), "%d min", dep.minutesLeft);
+            u8g2.print(buf);
         }
+        // > 15 min: OM column stays empty (time alone is sufficient)
 
-        // Line number badge (red box, white text)
+        // Line number badge (red rounded rect, white text)
         int badgeX = colX + PAD + TIME_W + MIN_W;
         int badgeY = y + 8;
         display.fillRoundRect(badgeX, badgeY, 40, 36, 4, GxEPD_RED);
-        display.setFont(&FreeSansBold12pt7b);
-        display.setTextColor(GxEPD_WHITE);
-        // Center the number in the badge
-        int16_t x1, y1;
-        uint16_t tw, th;
-        display.getTextBounds(dep.lineNumber, 0, 0, &x1, &y1, &tw, &th);
-        display.setCursor(badgeX + (40 - tw) / 2, badgeY + 26);
-        display.print(dep.lineNumber);
+        u8g2.setFont(u8g2_font_helvB12_te);
+        u8g2.setForegroundColor(GxEPD_WHITE);
+        int tw = u8g2.getUTF8Width(dep.lineNumber.c_str());
+        u8g2.setCursor(badgeX + (40 - tw) / 2, badgeY + 25);
+        u8g2.print(dep.lineNumber);
 
-        // Destination
-        display.setFont(&FreeSans12pt7b);
-        display.setTextColor(GxEPD_BLACK);
-        display.setCursor(colX + PAD + TIME_W + MIN_W + BADGE_W + 5, rowY);
-        // Truncate if too long
+        // Destination (UTF-8 safe truncation)
+        u8g2.setFont(u8g2_font_helvR14_te);
+        u8g2.setForegroundColor(GxEPD_BLACK);
+        int destX = colX + PAD + TIME_W + MIN_W + BADGE_W + 5;
         String dest = dep.destination;
-        display.getTextBounds(dest, 0, 0, &x1, &y1, &tw, &th);
-        if (tw > DEST_W) {
-            while (dest.length() > 3) {
-                dest = dest.substring(0, dest.length() - 1);
-                display.getTextBounds(dest + "..", 0, 0, &x1, &y1, &tw, &th);
-                if (tw <= DEST_W) { dest += ".."; break; }
+        if (u8g2.getUTF8Width(dest.c_str()) > DEST_W) {
+            for (int cut = dest.length() - 1; cut > 0; cut--) {
+                // Skip UTF-8 continuation bytes (10xxxxxx)
+                if ((dest.charAt(cut) & 0xC0) == 0x80) continue;
+                String trial = dest.substring(0, cut) + "..";
+                if (u8g2.getUTF8Width(trial.c_str()) <= DEST_W) {
+                    dest = trial;
+                    break;
+                }
             }
         }
-        display.print(dest);
+        u8g2.setCursor(destX, rowY);
+        u8g2.print(dest);
 
         y += ROW_HEIGHT;
 
-        // Row separator (light)
+        // Row separator
         if (i < deps.size() - 1) {
             display.drawFastHLine(colX + PAD, y, COL_WIDTH - PAD * 2, GxEPD_BLACK);
         }
@@ -163,19 +154,20 @@ static void drawColumn(int colX, int startY, const std::vector<Departure>& deps,
 
     // "No departures" message
     if (deps.empty()) {
-        display.setFont(&FreeSans12pt7b);
-        display.setTextColor(GxEPD_BLACK);
-        display.setCursor(colX + PAD + 20, y + 40);
-        display.print("Ingen avganger");
+        u8g2.setFont(u8g2_font_helvR14_te);
+        u8g2.setForegroundColor(GxEPD_BLACK);
+        u8g2.setCursor(colX + PAD + 20, y + 40);
+        u8g2.print("Ingen avganger");
     }
 }
 
-void displayInit() {
+void displayInit(bool initial) {
     epd_spi.begin(EPD_CLK, -1, EPD_DIN, EPD_CS);
     display.epd2.selectSPI(epd_spi, SPISettings(4000000, MSBFIRST, SPI_MODE0));
-    display.init(115200, true, 2, false);
+    display.init(115200, initial, 2, false);
     display.setRotation(0);
-    Serial.printf("[DISPLAY] Init OK (%dx%d)\n", display.width(), display.height());
+    u8g2.begin(display);
+    Serial.printf("[DISPLAY] Init OK (%dx%d, initial=%d)\n", display.width(), display.height(), initial);
 }
 
 void displayRender(const DepartureData& data) {
@@ -186,32 +178,27 @@ void displayRender(const DepartureData& data) {
         display.fillScreen(GxEPD_WHITE);
 
         // === HEADER ===
-        // Light gray background for header
-        display.fillRect(0, 0, 800, HEADER_HEIGHT, GxEPD_WHITE);
-
-        display.setFont(&FreeSansBold24pt7b);
-        display.setTextColor(GxEPD_BLACK);
-        display.setCursor(15, 45);
-        display.print(data.stopName.length() > 0 ? data.stopName : "LOVOLLVEGEN");
+        u8g2.setFont(u8g2_font_helvB24_te);
+        u8g2.setForegroundColor(GxEPD_BLACK);
+        u8g2.setCursor(15, 42);
+        u8g2.print(data.stopName.length() > 0 ? data.stopName : "L\xc3\xb8vollvegen");
 
         // Current time (right-aligned)
         String timeStr = getCurrentTimeStr();
-        int16_t x1, y1;
-        uint16_t tw, th;
-        display.getTextBounds(timeStr, 0, 0, &x1, &y1, &tw, &th);
-        display.setCursor(800 - tw - 15, 45);
-        display.print(timeStr);
+        int tw = u8g2.getUTF8Width(timeStr.c_str());
+        u8g2.setCursor(800 - tw - 15, 42);
+        u8g2.print(timeStr);
 
-        // Header separator
+        // Header separator (double line)
         display.drawFastHLine(0, HEADER_HEIGHT, 800, GxEPD_BLACK);
         display.drawFastHLine(0, HEADER_HEIGHT + 1, 800, GxEPD_BLACK);
 
-        // Column divider
+        // Column divider (double line)
         display.drawFastVLine(DIVIDER_X, HEADER_HEIGHT, 480 - HEADER_HEIGHT, GxEPD_BLACK);
         display.drawFastVLine(DIVIDER_X + 1, HEADER_HEIGHT, 480 - HEADER_HEIGHT, GxEPD_BLACK);
 
         // === COLUMN A: Sentrum / Høllen ===
-        drawColumn(COL_A_X, HEADER_HEIGHT + 4, data.sentrumDepartures, "SENTRUM / HOLLEN");
+        drawColumn(COL_A_X, HEADER_HEIGHT + 4, data.sentrumDepartures, "SENTRUM / H\xc3\x98LLEN");
 
         // === COLUMN B: Nodelandsheia / Hortemo ===
         drawColumn(COL_B_X, HEADER_HEIGHT + 4, data.nodelandDepartures, "NODELANDSHEIA");
@@ -228,13 +215,13 @@ void displayShowMessage(const char* title, const char* message) {
     do {
         display.fillScreen(GxEPD_WHITE);
 
-        display.setFont(&FreeSansBold24pt7b);
-        display.setTextColor(GxEPD_BLACK);
-        display.setCursor(20, 200);
-        display.print(title);
+        u8g2.setFont(u8g2_font_helvB24_te);
+        u8g2.setForegroundColor(GxEPD_BLACK);
+        u8g2.setCursor(20, 200);
+        u8g2.print(title);
 
-        display.setFont(&FreeSans12pt7b);
-        display.setCursor(20, 260);
-        display.print(message);
+        u8g2.setFont(u8g2_font_helvR14_te);
+        u8g2.setCursor(20, 240);
+        u8g2.print(message);
     } while (display.nextPage());
 }
