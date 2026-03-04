@@ -21,7 +21,7 @@ RTC_DATA_ATTR int bootCount = 0;
 RTC_DATA_ATTR char prevFirstA[6] = "";  // aimed time of first departure, col A
 RTC_DATA_ATTR char prevFirstB[6] = "";  // aimed time of first departure, col B
 RTC_DATA_ATTR bool prevBootWasError = false;  // force full refresh after error screen
-RTC_DATA_ATTR bool prevWasFullRefresh = true; // DTM2 has red data after full refresh
+RTC_DATA_ATTR bool prevWasFullRefresh = true; // reserved for future use
 
 bool connectWiFi() {
     WiFi.mode(WIFI_STA);
@@ -126,12 +126,13 @@ void setup() {
     // FULL TRI-COLOR (~22s): Red badges, drives all three pigment types via OTP
     //   waveform. Clears red ghosts from old badge positions. Use on first boot,
     //   before long sleep, after errors, and when list changes (badge positions shift).
+    //   After the tri-color refresh, displayRender() seeds DTM2 with BW content
+    //   so the next BW differential has a correct comparison baseline.
     //
     // FAST BW DIFFERENTIAL (~2.8s): Custom LUT refresh, only drives changed pixels.
     //   Badges drawn black; red pigment from the last tri-color persists underneath
-    //   (dark reddish-black appearance). DTM2 is already 0xFF after the tri-color
-    //   path (writeImage clears it), so the first BW diff draws all content from white.
-    //   Phase 2 then copies BW to DTM2 for proper differential on subsequent cycles.
+    //   (dark reddish-black appearance). refresh_bw compares DTM1 (new) vs DTM2
+    //   (previous frame from Phase 2 of the last nextPageBW cycle).
     bool longSleep = (sleepSeconds >= MIN_FULL_REFRESH_SEC);
     bool fullRefresh = (bootCount <= 1) || longSleep || listChanged || prevBootWasError;
     prevBootWasError = false;

@@ -203,16 +203,27 @@ void displayRender(const DepartureData& data, uint16_t accentColor) {
         drawContent(data, accentColor);
     } while (display.nextPage());
 
+    // Seed DTM2 with BW content so next BW differential has correct baseline.
+    // After tri-color nextPage(), register 0x13 (DTM2) holds the color/red
+    // plane — not the black buffer.  When the next boot does a BW
+    // differential (refresh_bw compares DTM1 vs DTM2), the stale color data
+    // prevents changed content from being properly cleared → ghosting.
+    // Writing the BW version of this frame to DTM2 fixes the baseline.
+    display.setPartialWindow(0, 0, 800, 480);
+    display.firstPage();
+    do {
+        drawContent(data, GxEPD_BLACK);
+    } while (display.nextPagePartial());
+
     Serial.printf("[DISPLAY] Full refresh complete (accent=%s)\n",
         accentColor == GxEPD_RED ? "RED" : "BLACK");
 }
 
 void displayRenderBW(const DepartureData& data) {
     // BW differential refresh using GxEPD2's custom LUTs (refresh_bw).
-    // DTM2 must already contain clean BW data (from Phase 2 of a previous
-    // nextPageBW cycle) for proper differential comparison.
-    // Do NOT call this directly after a full tri-color refresh — use
-    // displayRender(data, GxEPD_BLACK) first to physically clear red pigment.
+    // DTM2 must already contain clean BW data for proper differential comparison.
+    // After a tri-color refresh, displayRender() seeds DTM2 via nextPagePartial().
+    // After a BW refresh, Phase 2 of nextPageBW() copies BW data to DTM2.
 
     display.setPartialWindow(0, 0, 800, 480);
     display.firstPage();
