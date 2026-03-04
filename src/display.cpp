@@ -234,6 +234,35 @@ void displayRenderBW(const DepartureData& data) {
     Serial.println("[DISPLAY] BW differential refresh complete");
 }
 
+void displayShowErrorOverlay(const char* errorText) {
+    // Compact error badge in the top-right corner of the header.
+    // Uses partial BW update so existing departure content is preserved.
+    const int boxW = 184;
+    const int boxH = 48;
+    const int boxX = 800 - boxW - 8;  // 608, right-aligned with margin
+    const int boxY = 8;
+
+    display.setPartialWindow(boxX, boxY, boxW, boxH);
+    display.firstPage();
+    do {
+        display.fillRect(boxX, boxY, boxW, boxH, GxEPD_WHITE);
+        display.fillRoundRect(boxX, boxY, boxW, boxH, 6, GxEPD_BLACK);
+
+        // Error label (bold)
+        u8g2.setFont(u8g2_font_helvB12_te);
+        u8g2.setForegroundColor(GxEPD_WHITE);
+        u8g2.setCursor(boxX + 12, boxY + 20);
+        u8g2.print(errorText);
+
+        // Subtitle
+        u8g2.setFont(u8g2_font_helvR10_te);
+        u8g2.setCursor(boxX + 12, boxY + 38);
+        u8g2.print("Pr\xc3\xb8ver igjen...");
+    } while (display.nextPagePartial());
+
+    Serial.printf("[DISPLAY] Error overlay: %s\n", errorText);
+}
+
 void displayShowMessage(const char* title, const char* message) {
     display.setFullWindow();
 

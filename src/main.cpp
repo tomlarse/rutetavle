@@ -22,6 +22,7 @@ RTC_DATA_ATTR char prevFirstA[6] = "";  // aimed time of first departure, col A
 RTC_DATA_ATTR char prevFirstB[6] = "";  // aimed time of first departure, col B
 RTC_DATA_ATTR bool prevBootWasError = false;  // force full refresh after error screen
 RTC_DATA_ATTR bool prevWasFullRefresh = true; // reserved for future use
+RTC_DATA_ATTR bool hasRenderedContent = false; // true after first successful render (this power cycle)
 
 bool connectWiFi() {
     WiFi.mode(WIFI_STA);
@@ -78,7 +79,11 @@ void setup() {
     Serial.println("[MAIN] Connecting WiFi...");
     if (!connectWiFi()) {
         Serial.println("[MAIN] WiFi failed!");
-        displayShowMessage("WiFi feil", "Kunne ikke koble til. Prover igjen om 2 min.");
+        if (hasRenderedContent) {
+            displayShowErrorOverlay("WiFi-feil");
+        } else {
+            displayShowMessage("WiFi feil", "Kunne ikke koble til. Prover igjen om 2 min.");
+        }
         prevBootWasError = true;
         enterDeepSleep(120);
         return;
@@ -89,7 +94,11 @@ void setup() {
     // Sync time
     if (!syncTime()) {
         Serial.println("[MAIN] NTP sync failed!");
-        displayShowMessage("Tidsfeil", "Kunne ikke synke klokke. Prover igjen om 2 min.");
+        if (hasRenderedContent) {
+            displayShowErrorOverlay("Tidsfeil");
+        } else {
+            displayShowMessage("Tidsfeil", "Kunne ikke synke klokke. Prover igjen om 2 min.");
+        }
         prevBootWasError = true;
         enterDeepSleep(120);
         return;
@@ -105,7 +114,11 @@ void setup() {
     DepartureData data = fetchDepartures();
 
     if (!data.success) {
-        displayShowMessage("API-feil", "Kunne ikke hente avganger. Prover igjen om 2 min.");
+        if (hasRenderedContent) {
+            displayShowErrorOverlay("API-feil");
+        } else {
+            displayShowMessage("API-feil", "Kunne ikke hente avganger. Prover igjen om 2 min.");
+        }
         prevBootWasError = true;
         enterDeepSleep(120);
         return;
@@ -146,6 +159,7 @@ void setup() {
         displayRenderBW(data);
     }
 
+    hasRenderedContent = true;
     enterDeepSleep(sleepSeconds);
 }
 

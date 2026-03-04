@@ -28,5 +28,9 @@ void displayRender(const DepartureData& data, uint16_t accentColor);
 // Only call after the display is in a clean BW state (no red residue).
 void displayRenderBW(const DepartureData& data);
 
-// Show an error/status message on the display
+// Show an error/status message on the display (full screen)
 void displayShowMessage(const char* title, const char* message);
+
+// Show a compact error badge in the top-right corner (partial BW update).
+// Preserves existing screen content — only updates the badge area.
+void displayShowErrorOverlay(const char* errorText);
